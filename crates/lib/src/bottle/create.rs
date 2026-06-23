@@ -56,10 +56,15 @@ pub async fn create_bottle(options: CreateBottleOptions) -> Result<Bottle> {
     std::fs::create_dir_all(&prefix_path)?;
     std::fs::create_dir_all(&logs_path)?;
 
-    let mut settings = BottleSettings::default();
-    settings.windows_version = options.windows_version;
-    settings.sync = options.sync;
-    settings.environment.extend(options.environment);
+    let default_settings = BottleSettings::default();
+    let mut environment = default_settings.environment;
+    environment.extend(options.environment);
+    let settings = BottleSettings {
+        windows_version: options.windows_version,
+        sync: options.sync,
+        architecture: default_settings.architecture,
+        environment,
+    };
 
     if let Err(error) = initialize_prefix(&wine_path, &prefix_path, &settings).await {
         cleanup_failed_bottle(&bottle_path);

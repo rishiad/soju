@@ -3,8 +3,9 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 use soju::{
-    check_compatibility, create_bottle, doctor, install_compatibility, list_bottles,
-    CompatibilityReport, CreateBottleOptions, InstallOptions, SyncMode, WindowsVersion,
+    bottle_shellenv, check_compatibility, create_bottle, doctor, install_compatibility,
+    list_bottles, load_bottle, run_bottle_program, Bottle, CompatibilityReport,
+    CreateBottleOptions, InstallOptions, RunBottleOptions, SyncMode, WindowsVersion,
 };
 
 #[derive(Debug, Parser)]
@@ -77,6 +78,20 @@ enum BottleCommand {
 
     /// List known bottles.
     List,
+
+    /// Show bottle metadata.
+    Show { bottle: String },
+
+    /// Print shell exports and aliases for a bottle.
+    Shellenv { bottle: String },
+
+    /// Run a Windows executable or installer in a bottle.
+    Run {
+        bottle: String,
+        program: String,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
 }
 
 #[tokio::main]
@@ -217,10 +232,72 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
+            BottleCommand::Show { bottle } => {
+                let bottle = load_bottle(&bottle)?;
+                if args.json {
+                    print_json(serde_json::to_value(&bottle)?)?;
+                } else {
+                    print_bottle(&bottle);
+                }
+            }
+            BottleCommand::Shellenv { bottle } => {
+                let shellenv = bottle_shellenv(&bottle)?;
+                if args.json {
+                    print_json(serde_json::json!({ "shellenv": shellenv }))?;
+                } else {
+                    println!("{}", shellenv);
+                }
+            }
+            BottleCommand::Run {
+                bottle,
+                program,
+                args: run_args,
+            } => {
+                let output = run_bottle_program(RunBottleOptions {
+                    bottle,
+                    program,
+                    args: run_args,
+                })
+                .await?;
+
+                if args.json {
+                    print_json(serde_json::to_value(&output)?)?;
+                } else {
+                    if !output.stdout.is_empty() {
+                        println!("{}", output.stdout);
+                    }
+                    if !output.stderr.is_empty() {
+                        eprintln!("{}", output.stderr);
+                    }
+                }
+            }
         },
     }
 
     Ok(())
+}
+
+fn print_bottle(bottle: &Bottle) {
+    println!("Bottle `{}`", bottle.name);
+    println!("  id: {}", bottle.id);
+    println!("  path: {}", bottle.path.display());
+    println!("  prefix: {}", bottle.prefix_path.display());
+    println!("  windows: {}", bottle.settings.windows_version);
+    println!("  sync: {}", bottle.settings.sync);
+    println!("  architecture: {:?}", bottle.settings.architecture);
+    println!("  runtime: {:?}", bottle.runtime.kind);
+    if let Some(path) = &bottle.runtime.path {
+        println!("  runtime path: {}", path.display());
+    }
+    if let Some(version) = &bottle.runtime.version {
+        println!("  runtime version: {}", version);
+    }
+    if !bottle.settings.environment.is_empty() {
+        println!("  environment:");
+        for (key, value) in &bottle.settings.environment {
+            println!("    {}={}", key, value);
+        }
+    }
 }
 
 fn parse_env(values: Vec<String>) -> Result<BTreeMap<String, String>, std::io::Error> {

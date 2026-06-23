@@ -7,9 +7,11 @@ pub mod paths;
 pub mod system;
 
 pub use bottle::{
-    create_bottle, list_bottles, load_bottle, load_bottle_at, save_bottle, Bottle,
-    BottleArchitecture, BottleEntry, BottleId, BottleSettings, CreateBottleOptions, RuntimeKind,
-    RuntimeSelection, State, SyncMode, WindowsVersion, BOTTLE_METADATA_FILE, STATE_VERSION,
+    bottle_shellenv, bottle_shellenv_for, build_launch_environment, build_run_command,
+    create_bottle, list_bottles, load_bottle, load_bottle_at, run_bottle_program, save_bottle,
+    Bottle, BottleArchitecture, BottleEntry, BottleId, BottleSettings, CreateBottleOptions,
+    LaunchEnvironment, RunBottleOptions, RuntimeKind, RuntimeSelection, State, SyncMode,
+    WindowsVersion, BOTTLE_METADATA_FILE, STATE_VERSION,
 };
 pub use compatibility::{
     build_install_plan, check_compatibility, install_compatibility, CompatibilityReport,

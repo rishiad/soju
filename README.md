@@ -8,7 +8,7 @@ The current scope is intentionally UI-free:
 - detect required tools/runtimes;
 - produce an install plan;
 - install the base compatibility layer through system/Homebrew tools;
-- create and list Wine bottles/prefixes.
+- create, inspect, and run commands in Wine bottles/prefixes.
 
 ## Commands
 
@@ -22,6 +22,9 @@ cargo run -p cli -- bottle create Steam --windows-version win11 --sync esync
 cargo run -p cli -- bottle create Steam --runtime /opt/homebrew/bin/wine64 --root ~/Games/SojuBottles
 cargo run -p cli -- bottle create Steam --env FOO=bar --env BAZ=qux
 cargo run -p cli -- bottle list
+cargo run -p cli -- bottle show Steam
+cargo run -p cli -- bottle shellenv Steam
+cargo run -p cli -- bottle run Steam ~/Downloads/Setup.exe
 ```
 
 The `cli` package builds a `soju` binary. All real logic lives in the `soju` library package under `crates/lib`.
