@@ -1,6 +1,10 @@
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
 use clap::{Parser, Subcommand};
 use soju::{
-    check_compatibility, doctor, install_compatibility, CompatibilityReport, InstallOptions,
+    check_compatibility, create_bottle, doctor, install_compatibility, list_bottles,
+    CompatibilityReport, CreateBottleOptions, InstallOptions, SyncMode, WindowsVersion,
 };
 
 #[derive(Debug, Parser)]
@@ -36,6 +40,43 @@ enum Command {
         #[arg(long)]
         no_homebrew_components: bool,
     },
+
+    /// Manage Wine bottles/prefixes.
+    Bottle {
+        #[command(subcommand)]
+        command: BottleCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum BottleCommand {
+    /// Create a new Wine bottle and initialize its prefix.
+    Create {
+        name: String,
+
+        /// Windows version to configure in the bottle.
+        #[arg(long, default_value_t = WindowsVersion::Win10)]
+        windows_version: WindowsVersion,
+
+        /// Wine synchronization mode to store for launches.
+        #[arg(long, default_value_t = SyncMode::Msync)]
+        sync: SyncMode,
+
+        /// Custom Wine binary path to use instead of auto-detected Wine.
+        #[arg(long)]
+        runtime: Option<PathBuf>,
+
+        /// Directory where the bottle folder should be created.
+        #[arg(long)]
+        root: Option<PathBuf>,
+
+        /// Bottle-level environment variable, in KEY=VALUE form. Can be repeated.
+        #[arg(long = "env", value_name = "KEY=VALUE")]
+        env: Vec<String>,
+    },
+
+    /// List known bottles.
+    List,
 }
 
 #[tokio::main]
@@ -134,9 +175,74 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        Command::Bottle { command } => match command {
+            BottleCommand::Create {
+                name,
+                windows_version,
+                sync,
+                runtime,
+                root,
+                env,
+            } => {
+                let bottle = create_bottle(CreateBottleOptions {
+                    name,
+                    windows_version,
+                    sync,
+                    runtime_path: runtime,
+                    bottle_root: root,
+                    environment: parse_env(env)?,
+                })
+                .await?;
+                if args.json {
+                    print_json(serde_json::to_value(&bottle)?)?;
+                } else {
+                    println!("Created bottle `{}`", bottle.name);
+                    println!("  id: {}", bottle.id);
+                    println!("  path: {}", bottle.path.display());
+                    println!("  prefix: {}", bottle.prefix_path.display());
+                    if let Some(version) = &bottle.runtime.version {
+                        println!("  wine: {}", version);
+                    }
+                }
+            }
+            BottleCommand::List => {
+                let bottles = list_bottles()?;
+                if args.json {
+                    print_json(serde_json::to_value(&bottles)?)?;
+                } else if bottles.is_empty() {
+                    println!("No bottles found.");
+                } else {
+                    for bottle in bottles {
+                        println!("{}\t{}\t{}", bottle.id, bottle.name, bottle.path.display());
+                    }
+                }
+            }
+        },
     }
 
     Ok(())
+}
+
+fn parse_env(values: Vec<String>) -> Result<BTreeMap<String, String>, std::io::Error> {
+    let mut env = BTreeMap::new();
+    for value in values {
+        let Some((key, raw_value)) = value.split_once('=') else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("environment value `{value}` must be in KEY=VALUE form"),
+            ));
+        };
+
+        if key.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("environment value `{value}` has an empty key"),
+            ));
+        }
+
+        env.insert(key.to_owned(), raw_value.to_owned());
+    }
+    Ok(env)
 }
 
 fn print_json(value: serde_json::Value) -> Result<(), serde_json::Error> {

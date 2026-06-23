@@ -1,3 +1,4 @@
+pub mod bottle;
 pub mod command;
 pub mod compatibility;
 pub mod config;
@@ -5,6 +6,11 @@ pub mod error;
 pub mod paths;
 pub mod system;
 
+pub use bottle::{
+    create_bottle, list_bottles, load_bottle, load_bottle_at, save_bottle, Bottle,
+    BottleArchitecture, BottleEntry, BottleId, BottleSettings, CreateBottleOptions, RuntimeKind,
+    RuntimeSelection, State, SyncMode, WindowsVersion, BOTTLE_METADATA_FILE, STATE_VERSION,
+};
 pub use compatibility::{
     build_install_plan, check_compatibility, install_compatibility, CompatibilityReport,
     ComponentKind, ComponentState, ComponentStatus, InstallOutcome, InstallPlan, InstallReport,

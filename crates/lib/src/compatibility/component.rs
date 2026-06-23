@@ -10,6 +10,7 @@ pub enum ComponentKind {
     Wine,
     Winetricks,
     Cabextract,
+    #[serde(rename = "gstreamer")]
     GStreamer,
 }
 

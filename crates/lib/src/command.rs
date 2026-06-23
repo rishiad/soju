@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::Stdio;
 
@@ -9,6 +10,7 @@ use crate::error::{Error, Result};
 pub struct CommandSpec {
     pub program: String,
     pub args: Vec<String>,
+    pub env: BTreeMap<String, String>,
 }
 
 impl CommandSpec {
@@ -19,13 +21,24 @@ impl CommandSpec {
         Self {
             program: program.into(),
             args: args.into_iter().map(Into::into).collect(),
+            env: BTreeMap::new(),
         }
     }
 
+    pub fn env(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.env.insert(key.into(), value.into());
+        self
+    }
+
     pub fn display(&self) -> String {
-        std::iter::once(self.program.as_str())
-            .chain(self.args.iter().map(String::as_str))
-            .map(shell_escape)
+        self.env
+            .iter()
+            .map(|(key, value)| format!("{}={}", shell_escape(key), shell_escape(value)))
+            .chain(
+                std::iter::once(self.program.as_str())
+                    .chain(self.args.iter().map(String::as_str))
+                    .map(shell_escape),
+            )
             .collect::<Vec<_>>()
             .join(" ")
     }
@@ -49,6 +62,7 @@ pub fn command_exists(name: &str) -> bool {
 pub async fn capture(spec: &CommandSpec) -> Result<CommandOutput> {
     let output = Command::new(&spec.program)
         .args(&spec.args)
+        .envs(&spec.env)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
